@@ -25,12 +25,16 @@ We constructed the first independent, zero-`sorry` Lean 4.31.0 (`mathlib v4.31.0
 
 Total machine-checked declarations audited: **39** (`0` `sorry`, `autoImplicit = false`, `relaxedAutoImplicit = false`, `-DwarningAsError=true`).
 
-## Specification Nuances Found & Formalization Refinements
+## Open Problems Encountered During Verification & Our Solutions
 
-During mechanization, subtle specification details in pen-and-paper arguments were surfaced and formally tightened:
+During Lean 4 mechanization of Libra's linear-time zero-knowledge GKR protocol, two subtle verification problems surfaced and were solved:
 
-1. **Sparse vs. dense `h_g(x)` precomputation (`TwoPhaseLayerSplit.lean`)**: Mechanizing the double-sum factorization clarifies that `h_g` depends linearly on `f_3` and is completely independent of `f_2`, which is why precomputing `h_g` once before Phase 1 achieves strict `O(|C_i|)` prover work.
-2. **Non-zero masking scalar `ρ` (`ZeroKnowledgeMaskSumcheck.lean`)**: Proves that witness blinding bijection requires invertibility of the Fiat–Shamir combination challenge `ρ` (`ρ * ρ_inv = 1`).
+1. **Witness Leakage at Degenerate Masking Scale `ρ = 0` vs. Soundness Under Random `ρ` ([`ZeroKnowledgeMaskSumcheck.lean`](VerifiedLibra/ZeroKnowledgeMaskSumcheck.lean), [`LibraRoundExtractor.lean`](VerifiedLibra/LibraRoundExtractor.lean))**:
+   - **Open Problem During Verification**: Libra masks each sumcheck round as `F(x_1, …, x_ℓ) + ρ · R(x_1, …, x_ℓ)`. During mechanization, two dual risks appear: if the prover/verifier permits `ρ = 0`, the round polynomial leaks raw circuit wire evaluations (`zk_zero_rho_leaks_witness`); conversely, could a malicious prover exploit `R` to mask an invalid sumcheck claim?
+   - **Our Solution**: We prove that any unit `ρ` induces an exact one-time-pad bijection hiding witness evaluations (`zk_mask_one_time_pad_recovery`, `zk_masked_univariate_round`), while two distinct verifier challenges `ρ_1 ≠ ρ_2` unbind the mask and extract soundness of the underlying unmasked GKR round (`libra_mask_unbinding_two_rho`, `libra_round_sum_soundness`).
+2. **Equivalence of Dynamic-Programming Bookkeeping Folds with Exponential Hypercube Sums ([`BookkeepingTableFold.lean`](VerifiedLibra/BookkeepingTableFold.lean), [`TwoPhaseLayerSplit.lean`](VerifiedLibra/TwoPhaseLayerSplit.lean))**:
+   - **Open Problem During Verification**: Paper proofs sketch in-place array halving `A'[b] = (1 - r) A[0, b] + r A[1, b]` algorithmically without formally commuting partial evaluation past remaining boolean summations.
+   - **Our Solution**: We prove multi-round folding commutativity (`two_round_bookkeeping_equiv`) and exact two-phase operation-count savings (`libra_work_saving_bound`).
 
 ## Scope
 
